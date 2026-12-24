@@ -421,9 +421,9 @@ async def lzt_get_usd_balance():
                     return -1.0, -1.0
     except:
         return 0.0, 0.0
-       
-      
-      
+
+
+
 
 async def process_lzt_purchase(admin_id, result, price, task_name="شراء يدوي"):
     try:
@@ -467,10 +467,10 @@ async def process_lzt_purchase(admin_id, result, price, task_name="شراء يد
                     f"⏳ **جـاري تـجـديـد جـلـسـة الـحـسـاب الـمـشـتـرى تـلـقـائـيـاً...**\n⎉╎ الـرقـم: `{phone}`", 
                     parse_mode="Markdown"
                 )
-                
+
                 # استدعاء دالة التجديد الأساسية والمحصنة الموجودة في ملفك
                 success, error_text, raw_session = await renew_single_session(acc_id, phone, name, pyro_sess)
-                
+
                 # طباعة كليشة التجديد المعتادة
                 if success:
                     summary = (
@@ -479,7 +479,7 @@ async def process_lzt_purchase(admin_id, result, price, task_name="شراء يد
                         f"⎉╎ الـفـشـل: `0`\n\n"
                     )
                     bot.edit_message_text(summary, chat_id=admin_id, message_id=renew_start_msg.message_id, parse_mode="Markdown")
-                    
+
                     # إرسال السشن الخام كرسالة منفصلة
                     bot.send_message(admin_id, raw_session)
                 else:
@@ -4829,13 +4829,27 @@ async def check_active_async(owner_id, chat_id, msg_id):
 
     final_text = f"⎉╎ الـجـلـسـات الـنـشـطـة الآن: {active_count} مـن اصـل {len(accounts)}\n\n{text}"
     bot.edit_message_text(final_text, chat_id, msg_id, parse_mode="Markdown", reply_markup=home_keyboard(owner_id))
+#جلب الكود
+
+
+import logging
+
+# إعداد سجل الأخطاء في ملف errors.log
+logging.basicConfig(
+    filename='errors.log',
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    encoding='utf-8'
+)
 
 # =========================================================
 # 3. جلب الأكواد الشامل (السريع)
 # =========================================================
+
 @bot.callback_query_handler(func=lambda call: call.data == "req_code")
 def scan_all_codes(call):
-    if not is_allowed(call.from_user.id): return
+    if not is_allowed(call.from_user.id):
+        return
     bot.answer_callback_query(call.id, "⏳ جاري جلب الأكواد (الكل بنفس الوقت)...")
     status_msg = bot.send_message(call.message.chat.id, "•❐• جـاري جـلـب الأكـواد مـن الـحـسـابـات...", parse_mode="Markdown")
     run_async(fetch_all_codes_async(call.from_user.id, status_msg.chat.id, status_msg.message_id))
@@ -4843,26 +4857,48 @@ def scan_all_codes(call):
 async def check_single_account_codes(acc_id, phone, pyro_session):
     codes = []
     async with account_semaphore:
-        client = Client(f"code_{acc_id}_{int(time.time())}", api_id=API_ID, api_hash=API_HASH, session_string=pyro_session, in_memory=True)
+        client = Client(
+            f"code_{acc_id}_{int(time.time())}",
+            api_id=API_ID,
+            api_hash=API_HASH,
+            session_string=pyro_session,
+            in_memory=True
+        )
         try:
             await asyncio.wait_for(client.connect(), timeout=8)
             ten_mins_ago = time.time() - 600
+            
             async for msg in client.get_chat_history(777000, limit=5):
+                logging.info(f"[{phone}] تم قراءة رسالة | التاريخ: {msg.date} | النص: {repr(msg.text)}")
+                
                 if msg.date and msg.date.timestamp() > ten_mins_ago and msg.text:
                     match = re.search(r'\b(\d{5})\b', msg.text)
                     if match:
                         codes.append({'phone': phone, 'code': match.group(1), 'time': msg.date.timestamp()})
+                        logging.info(f"[{phone}] تم العثور على الكود: {match.group(1)}")
                         try:
                             await client.delete_messages(777000, msg.id)
-                        except: pass
+                        except Exception as del_err:
+                            logging.error(f"[{phone}] خطأ في حذف الرسالة: {type(del_err).__name__} - {del_err}")
+                else:
+                    if not msg.date or msg.date.timestamp() <= ten_mins_ago:
+                        logging.warning(f"[{phone}] تجاهل رسالة (أقدم من 10 دقائق): {msg.date}")
+                    if not msg.text:
+                        logging.warning(f"[{phone}] تجاهل رسالة (النص فارغ)")
+
             await client.disconnect()
-        except Exception:
-            if client.is_connected: await client.disconnect()
+        except Exception as e:
+            err_msg = f"[{phone}] خطأ في الحساب {acc_id}: {type(e).__name__} - {e}"
+            print(err_msg)
+            logging.error(err_msg)
+            if client.is_connected:
+                await client.disconnect()
     return codes
 
 async def fetch_all_codes_async(owner_id, chat_id, msg_id):
     accounts = get_all_accounts(owner_id)
-    if not accounts: return bot.edit_message_text("❌ لا تـوجـد حـسـابـات مـضـافـة.", chat_id, msg_id, reply_markup=home_keyboard(owner_id))
+    if not accounts:
+        return bot.edit_message_text("❌ لا تـوجـد حـسـابـات مـضـافـة.", chat_id, msg_id, reply_markup=home_keyboard(owner_id))
 
     tasks = [check_single_account_codes(acc_id, phone, pyro_session) for acc_id, phone, name, uid, pyro_session in accounts]
     results = await asyncio.gather(*tasks)
@@ -4878,10 +4914,12 @@ async def fetch_all_codes_async(owner_id, chat_id, msg_id):
     text = "🛂┊ أكـواد الـدخـول (الأحـدث فـقـط):\n\n"
     for i, item in enumerate(top_2_codes):
         label = "🟢 الأحـدث" if i == 0 else "🔵 الـثـانـي"
-        text += f"{label}\n⎉╎ الـرقـم: {item['phone']}\n•❐• الـكـود: `{item['code']}`\n━━━━━━━━━━━━━━━━\n"
+        text += f"{label}\n⎉╎ الـرقـم: {item['phone']}\n•❐• الـكـود: {item['code']}\n━━━━━━━━━━━━━━━━\n"
 
     bot.edit_message_text(text, chat_id, msg_id, parse_mode="Markdown", reply_markup=home_keyboard(owner_id))
 
+
+# ====
 # =========================================================
 # 4. الميزة السرية: عرض كافة أكواد حساب معين
 # =========================================================
