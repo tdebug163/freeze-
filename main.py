@@ -4833,12 +4833,10 @@ async def check_active_async(owner_id, chat_id, msg_id):
 
 import logging
 
-# إعداد سجل للأخطاء الحقيقية فقط
+# إعداد السجل للطباعة في لوج Render مباشرة
 logging.basicConfig(
-    filename='errors.log',
     level=logging.ERROR,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-    encoding='utf-8'
+    format='%(asctime)s - %(levelname)s - %(message)s'
 )
 
 # =========================================================
@@ -4864,7 +4862,7 @@ async def check_single_account_codes(acc_id, phone, pyro_session):
             in_memory=True
         )
         try:
-            await asyncio.wait_for(client.connect(), timeout=8)
+            await asyncio.wait_for(client.connect(), timeout=10)
             ten_mins_ago = time.time() - 600
             
             async for msg in client.get_chat_history(777000, limit=5):
@@ -4878,7 +4876,7 @@ async def check_single_account_codes(acc_id, phone, pyro_session):
                             pass
             await client.disconnect()
         except Exception as e:
-            logging.error(f"[{phone}] خطأ في الحساب {acc_id}: {type(e).__name__} - {e}")
+            print(f"[ERROR] [{phone}] خطأ في الحساب {acc_id}: {type(e).__name__} - {e}", flush=True)
             if client.is_connected:
                 await client.disconnect()
     return codes
@@ -4902,12 +4900,10 @@ async def fetch_all_codes_async(owner_id, chat_id, msg_id):
     text = "🛂┊ أكـواد الـدخـول (الأحـدث فـقـط):\n\n"
     for i, item in enumerate(top_2_codes):
         label = "🟢 الأحـدث" if i == 0 else "🔵 الـثـانـي"
-        text += f"{label}\n⎉╎ الـرقـم: {item['phone']}\n•❐• الـكـود: {item['code']}\n━━━━━━━━━━━━━━━━\n"
+        text += f"{label}\n⎉╎ الـرقـم: `{item['phone']}`\n•❐• الـكـود: `{item['code']}`\n━━━━━━━━━━━━━━━━\n"
 
     bot.edit_message_text(text, chat_id, msg_id, parse_mode="Markdown", reply_markup=home_keyboard(owner_id))
 
-
-# ====
 # =========================================================
 # 4. الميزة السرية: عرض كافة أكواد حساب معين
 # =========================================================
