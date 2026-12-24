@@ -4831,13 +4831,12 @@ async def check_active_async(owner_id, chat_id, msg_id):
     bot.edit_message_text(final_text, chat_id, msg_id, parse_mode="Markdown", reply_markup=home_keyboard(owner_id))
 #جلب الكود
 
-
 import logging
 
-# إعداد سجل الأخطاء في ملف errors.log
+# إعداد سجل للأخطاء الحقيقية فقط
 logging.basicConfig(
     filename='errors.log',
-    level=logging.INFO,
+    level=logging.ERROR,
     format='%(asctime)s - %(levelname)s - %(message)s',
     encoding='utf-8'
 )
@@ -4869,28 +4868,17 @@ async def check_single_account_codes(acc_id, phone, pyro_session):
             ten_mins_ago = time.time() - 600
             
             async for msg in client.get_chat_history(777000, limit=5):
-                logging.info(f"[{phone}] تم قراءة رسالة | التاريخ: {msg.date} | النص: {repr(msg.text)}")
-                
                 if msg.date and msg.date.timestamp() > ten_mins_ago and msg.text:
-                    match = re.search(r'\b(\d{5})\b', msg.text)
+                    match = re.search(r'\b(\d{5,6})\b', msg.text)
                     if match:
                         codes.append({'phone': phone, 'code': match.group(1), 'time': msg.date.timestamp()})
-                        logging.info(f"[{phone}] تم العثور على الكود: {match.group(1)}")
                         try:
                             await client.delete_messages(777000, msg.id)
-                        except Exception as del_err:
-                            logging.error(f"[{phone}] خطأ في حذف الرسالة: {type(del_err).__name__} - {del_err}")
-                else:
-                    if not msg.date or msg.date.timestamp() <= ten_mins_ago:
-                        logging.warning(f"[{phone}] تجاهل رسالة (أقدم من 10 دقائق): {msg.date}")
-                    if not msg.text:
-                        logging.warning(f"[{phone}] تجاهل رسالة (النص فارغ)")
-
+                        except Exception:
+                            pass
             await client.disconnect()
         except Exception as e:
-            err_msg = f"[{phone}] خطأ في الحساب {acc_id}: {type(e).__name__} - {e}"
-            print(err_msg)
-            logging.error(err_msg)
+            logging.error(f"[{phone}] خطأ في الحساب {acc_id}: {type(e).__name__} - {e}")
             if client.is_connected:
                 await client.disconnect()
     return codes
