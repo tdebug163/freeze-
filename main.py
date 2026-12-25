@@ -372,7 +372,6 @@ def get_all_allowed_users():
 
 init_db()
 
-
 import aiohttp
 import asyncio
 import time
@@ -1184,6 +1183,7 @@ def manual_buy_action(call):
             bot.edit_message_text(f"❌┊ فـشـل الـشـراء:\n`{result}`", call.message.chat.id, call.message.message_id)
 
     run_async(do_buy())
+
 
 
 
@@ -2156,7 +2156,7 @@ def renew_manage_menu(call):
         "🛂┊ **إدارة تـجـديـد الـجـلـسـات (Session Renewal):**\n\n"
         "⎉╎ الـمـيـزة تـقـوم بـإنـشـاء جـلـسـات جـديـدة كـلـيـاً لـلأمـان.\n"
         "⎉╎ تـسـحـب الـكـود، تـسـجـل الـدخـول، وتـنـتـحـر مـن الـقـديـمـة.\n"
-        "•❐• اخـتـر الـحـسـابـات לـبـدء الـتـجـديـد:",
+        "•❐• اخـتـر الـحـسـابـات لـبـدء الـتـجـديـد:",
         call.message.chat.id, call.message.message_id,
         reply_markup=accounts_action_keyboard(call.from_user.id, "renew"),
         parse_mode="Markdown"
@@ -2191,7 +2191,8 @@ async def renew_single_session(acc_id, phone, name, pyro_session):
                 async for msg in client_a.get_chat_history(777000, limit=4):
                     if msg.date and msg.date.timestamp() >= request_time:
                         if msg.text and ("Login code" in msg.text or "كود الدخول" in msg.text or "تسجيل الدخول" in msg.text):
-                            match = re.search(r'\b(\d{5})\b', msg.text)
+                            # تم التعديل ليدعم أكواد من 5 أو 6 أرقام
+                            match = re.search(r'\b(\d{5,6})\b', msg.text)
                             if match:
                                 code = match.group(1)
                                 if (code, msg.id) not in valid_codes:
@@ -2349,8 +2350,6 @@ async def execute_renew_all_async(owner_id, chat_id, msg_id, target="all"):
         summary = summary[:3900] + "\n... (تـم قـص بـاقـي الأخـطـاء)"
 
     bot.send_message(chat_id, summary, reply_markup=home_keyboard(owner_id), parse_mode="Markdown")
-
-
 
 
 
